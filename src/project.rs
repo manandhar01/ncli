@@ -211,6 +211,11 @@ fn require_identifier(value: &str, what: &str) -> Result<String> {
     Ok(value.to_string())
 }
 
+/// `a/b/c`: no leading `/`, no empty, `.` or `..` segments.
+fn is_plain_relative(path: &str) -> bool {
+    path.split('/').all(|seg| !matches!(seg, "" | "." | ".."))
+}
+
 /// `"core"` -> the core source; anything else is a file under `src/`.
 fn parse_origin(path: &str, what: &str) -> Result<Origin> {
     let path = path.trim();
@@ -222,7 +227,7 @@ fn parse_origin(path: &str, what: &str) -> Result<Origin> {
     if path.is_empty() {
         bail!("{what} must not be empty");
     }
-    if path.starts_with('/') || path.split('/').any(|seg| seg == ".." || seg.is_empty()) {
+    if !is_plain_relative(path) {
         bail!("{what} must be a path inside src/ like \"tenancy/tenancy.module\", got {path:?}");
     }
     if path.starts_with("src/") {
