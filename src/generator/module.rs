@@ -2,11 +2,17 @@ use anyhow::{Context, Result};
 use colored::*;
 use std::{fs, path::Path};
 
-use crate::generator::utility::{capitalize_first, get_relative_path, prompt};
+use crate::{
+    generator::utility::{capitalize_first, get_relative_path, prompt},
+    project::{CoreSource, Origin, Project},
+};
 
 const MODULE_STUB: &str = include_str!("../../templates/module.stub");
 
-pub fn run(module_name: Option<&str>) -> Result<()> {
+/// Indent of `imports:` inside `@Module({ ... })`.
+const INDENT: &str = "    ";
+
+pub fn run(project: &Project, module_name: Option<&str>) -> Result<()> {
     let module_name = match module_name {
         Some(name) if !name.is_empty() => name.to_string(),
         _ => prompt("Enter module name:")?,
@@ -26,24 +32,59 @@ pub fn run(module_name: Option<&str>) -> Result<()> {
             .red()
         })?;
 
-        create_module_file(&src_path, &module_name)?;
+        create_module_file(project, &src_path, &module_name)?;
     } else {
         let module_file = module_dir.join(format!("{module_name}.module.ts"));
 
         if !module_file.exists() {
-            create_module_file(&src_path, &module_name)?;
+            create_module_file(project, &src_path, &module_name)?;
         }
     }
 
     Ok(())
 }
 
-fn create_module_file(src_path: &Path, module_name: &str) -> Result<()> {
+/// Modules every generated module imports, in `imports: [...]` order.
+/// Legacy projects import their local Common/Business/User modules. In
+/// package mode `CoreModule.forRoot()` is global, so nothing is needed.
+fn module_imports(project: &Project) -> Vec<(&'static str, Origin)> {
+    match project.core() {
+        CoreSource::Local => vec![
+            ("CommonModule", Origin::Core),
+            ("BusinessModule", Origin::Src("business/business.module".into())),
+            ("UserModule", Origin::Core),
+        ],
+        CoreSource::Package(_) => vec![],
+    }
+}
+
+/// `imports: [...]`, on one line when it fits prettier's print width.
+fn render_imports_array(items: &[String]) -> String {
+    let one_line = format!("imports: [{}],", items.join(", "));
+    if INDENT.len() + one_line.len() <= 80 {
+        return one_line;
+    }
+    let body: String = items.iter().map(|i| format!("{INDENT}{INDENT}{i},\n")).collect();
+    format!("imports: [\n{body}{INDENT}],")
+}
+
+fn create_module_file(project: &Project, src_path: &Path, module_name: &str) -> Result<()> {
     let module_dir = src_path.join(module_name);
     let dest_path = module_dir.join(format!("{module_name}.module.ts"));
     let module_var = capitalize_first(module_name);
 
-    let content = MODULE_STUB
+    let extra = module_imports(project);
+    let mut imports = project.imports(module_name);
+    for (name, origin) in &extra {
+        imports.add(name, origin)?;
+    }
+
+    let mut array = vec!["TypeOrmModule.forFeature(entities)".to_string()];
+    array.extend(extra.iter().map(|(name, _)| name.to_string()));
+
+    let content = imports
+        .fill(MODULE_STUB)
+        .replace("{{module_imports}}", &render_imports_array(&array))
         .replace("{{ModuleName}}", module_name)
         .replace("{{ModuleVar}}", &module_var);
 

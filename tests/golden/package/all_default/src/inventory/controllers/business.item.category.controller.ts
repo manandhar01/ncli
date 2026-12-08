@@ -10,51 +10,53 @@ import {
     UnauthorizedException,
     UseInterceptors,
 } from '@nestjs/common';
+import {
+    CommonParamDto,
+    OwnershipScope,
+    ProcessCommonFind,
+} from '@lumivyatechnology/nest-core';
 import { BusinessAccessService } from '../../business/services/business.access.service';
-import { CommonParamDto } from '../../common/dtos/common.param.dto';
-import { OwnershipScope } from '../../common/libraries/ownership.scope';
-import { ProcessCommonFind } from '../../common/libraries/process.common.find';
-import { Add{{ControllerName}}Dto } from '../dtos/add.{{controller_file}}.dto';
-import { {{ControllerName}}FindDto } from '../dtos/{{controller_file}}.find.dto';
-import { {{ControllerName}}ListFilterDto } from '../dtos/{{controller_file}}.list.filter.dto';
-import { {{EntityName}}Entity } from '../entities/{{entity_file}}.entity';
-import { {{name_camel}}FindConfig } from '../libraries/{{controller_file}}.find.config';
-import { Process{{ControllerName}}Data } from '../libraries/process.{{controller_file}}.data';
-import { Process{{ControllerName}}List } from '../libraries/process.{{controller_file}}.list';
-import { Business{{ControllerName}}Service } from '../services/business.{{controller_file}}.service';
+import { AddItemCategoryDto } from '../dtos/add.item.category.dto';
+import { ItemCategoryFindDto } from '../dtos/item.category.find.dto';
+import { ItemCategoryListFilterDto } from '../dtos/item.category.list.filter.dto';
+import { ItemCategoryEntity } from '../entities/item.category.entity';
+import { itemCategoryFindConfig } from '../libraries/item.category.find.config';
+import { ProcessItemCategoryData } from '../libraries/process.item.category.data';
+import { ProcessItemCategoryList } from '../libraries/process.item.category.list';
+import { BusinessItemCategoryService } from '../services/business.item.category.service';
 
 @Controller('business/')
-export class Business{{ControllerName}}Controller {
+export class BusinessItemCategoryController {
     constructor(
-        private readonly business{{ControllerName}}Service: Business{{ControllerName}}Service,
+        private readonly businessItemCategoryService: BusinessItemCategoryService,
         private readonly businessAccessService: BusinessAccessService,
     ) {}
 
     @Post('search')
-    async search(@Body() body: {{ControllerName}}ListFilterDto) {
+    async search(@Body() body: ItemCategoryListFilterDto) {
         const business = await this.businessAccessService.validateAccess();
 
-        return new Process{{ControllerName}}List(
-            OwnershipScope.forBusiness(business),
+        return new ProcessItemCategoryList(
+            OwnershipScope.for('business_id', business.id),
         ).process(body);
     }
 
     @Post('find')
-    async find(@Body() body: {{ControllerName}}FindDto) {
+    async find(@Body() body: ItemCategoryFindDto) {
         const business = await this.businessAccessService.validateAccess();
 
         return new ProcessCommonFind(
-            {{EntityName}}Entity,
-            {{name_camel}}FindConfig(OwnershipScope.forBusiness(business)),
+            ItemCategoryEntity,
+            itemCategoryFindConfig(OwnershipScope.for('business_id', business.id)),
         ).process(body);
     }
 
     @Post()
-    async create(@Body() body: Add{{ControllerName}}Dto) {
+    async create(@Body() body: AddItemCategoryDto) {
         const business = await this.businessAccessService.validateAccess();
 
-        return new Process{{ControllerName}}Data(
-            OwnershipScope.forBusiness(business),
+        return new ProcessItemCategoryData(
+            OwnershipScope.for('business_id', business.id),
         ).process(body);
     }
 
@@ -63,10 +65,10 @@ export class Business{{ControllerName}}Controller {
     async show(@Param() params: CommonParamDto) {
         const business = await this.businessAccessService.validateAccess();
 
-        const record = await {{EntityName}}Entity.first(params.id, {
+        const record = await ItemCategoryEntity.first(params.id, {
             relations: [],
         });
-        if (!OwnershipScope.forBusiness(business).owns(record))
+        if (!OwnershipScope.for('business_id', business.id).owns(record))
             throw new UnauthorizedException();
 
         return record;
@@ -77,7 +79,7 @@ export class Business{{ControllerName}}Controller {
     async activate(@Param() params: CommonParamDto) {
         const business = await this.businessAccessService.validateAccess();
 
-        return this.business{{ControllerName}}Service.updateActiveStatus(
+        return this.businessItemCategoryService.updateActiveStatus(
             params.id,
             business.id,
             true,
@@ -89,7 +91,7 @@ export class Business{{ControllerName}}Controller {
     async deactivate(@Param() params: CommonParamDto) {
         const business = await this.businessAccessService.validateAccess();
 
-        return this.business{{ControllerName}}Service.updateActiveStatus(
+        return this.businessItemCategoryService.updateActiveStatus(
             params.id,
             business.id,
             false,
@@ -101,8 +103,8 @@ export class Business{{ControllerName}}Controller {
     async remove(@Param() params: CommonParamDto) {
         const business = await this.businessAccessService.validateAccess();
 
-        const record = await {{EntityName}}Entity.first(params.id);
-        if (!OwnershipScope.forBusiness(business).owns(record))
+        const record = await ItemCategoryEntity.first(params.id);
+        if (!OwnershipScope.for('business_id', business.id).owns(record))
             throw new UnauthorizedException();
 
         return record.softDelete();

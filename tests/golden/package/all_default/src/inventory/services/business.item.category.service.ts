@@ -1,14 +1,14 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { {{EntityName}}Entity } from '../entities/{{entity_file}}.entity';
+import { ItemCategoryEntity } from '../entities/item.category.entity';
 
 @Injectable()
-export class Business{{ServiceName}}Service {
+export class BusinessItemCategoryService {
     async updateActiveStatus(
         id: number,
         businessId: number,
         is_active: boolean,
-    ): Promise<{{EntityName}}Entity> {
-        const record = await {{EntityName}}Entity.first(id);
+    ): Promise<ItemCategoryEntity> {
+        const record = await ItemCategoryEntity.first(id);
         if (record?.business_id !== businessId) throw new UnauthorizedException();
 
         record.is_active = is_active;

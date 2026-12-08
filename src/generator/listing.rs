@@ -1,15 +1,19 @@
 use anyhow::{Context, Result};
 use colored::*;
-use std::fs;
+use std::{fs, path::Path};
 
-use crate::generator::{
-    module,
-    utility::{get_file_name, get_relative_path, prompt, EntitySpec},
+use crate::{
+    generator::{
+        module,
+        utility::{get_file_name, get_relative_path, prompt, EntitySpec},
+    },
+    project::Project,
 };
 
 const LISTING_STUB: &str = include_str!("../../templates/process.list.stub");
 
 pub fn run(
+    project: &Project,
     listing_name: Option<&str>,
     module_name: Option<&str>,
     entity_spec: EntitySpec,
@@ -27,13 +31,14 @@ pub fn run(
         _ => prompt("Enter module name:")?,
     };
 
-    module::run(Some(&module_name))?;
+    module::run(project, Some(&module_name))?;
 
     let cwd =
         std::env::current_dir().with_context(|| "Failed to get current working directory".red())?;
     let src_path = cwd.join("src");
 
     generate_listing(
+        project,
         &listing_name,
         &ListingContext { entity_name: &entity_name, module_name: &module_name, src_path: &src_path },
     )?;
@@ -47,7 +52,7 @@ struct ListingContext<'a> {
     src_path: &'a std::path::Path,
 }
 
-fn generate_listing(name: &str, ctx: &ListingContext<'_>) -> Result<()> {
+fn generate_listing(project: &Project, name: &str, ctx: &ListingContext<'_>) -> Result<()> {
     let listing_file_name = get_file_name(name);
     let entity_file_name = get_file_name(ctx.entity_name);
     let listing_dir = ctx.src_path.join(ctx.module_name).join("libraries");
@@ -65,7 +70,11 @@ fn generate_listing(name: &str, ctx: &ListingContext<'_>) -> Result<()> {
         .red()
     })?;
 
-    let content = LISTING_STUB
+    let mut imports = project.imports(Path::new(ctx.module_name).join("libraries"));
+    imports.core(&["ListConfigOptionsDto", "OwnershipScope", "ProcessCommonList"])?;
+
+    let content = imports
+        .fill(LISTING_STUB)
         .replace("{{ListingName}}", name)
         .replace("{{EntityName}}", ctx.entity_name)
         .replace("{{listing_file}}", &listing_file_name)

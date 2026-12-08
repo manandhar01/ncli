@@ -1,16 +1,19 @@
 use anyhow::{Context, Result};
 use colored::*;
-use std::fs;
+use std::{fs, path::Path};
 
-use crate::generator::{
-    find_config, module,
-    utility::{get_file_name, get_relative_path, prompt, to_camel_case, EntitySpec},
+use crate::{
+    generator::{
+        find_config, module, scope,
+        utility::{get_file_name, get_relative_path, prompt, to_camel_case, EntitySpec},
+    },
+    project::{Project, Scope},
 };
 
-const BUSINESS_CONTROLLER_STUB: &str = include_str!("../../templates/business.controller.stub");
-const USER_CONTROLLER_STUB: &str = include_str!("../../templates/user.controller.stub");
+const CONTROLLER_STUB: &str = include_str!("../../templates/controller.stub");
 
 pub fn run(
+    project: &Project,
     controller_name: Option<&str>,
     module_name: Option<&str>,
     entity_spec: EntitySpec,
@@ -27,36 +30,23 @@ pub fn run(
         Some(name) if !name.is_empty() => name.to_string(),
         _ => prompt("Enter module name:")?,
     };
-    let entity_type = match entity_spec.entity_type {
-        Some(ref t) if !t.is_empty() => t.clone(),
-        _ => {
-            let input = prompt(
-                "Select entity type to generate:\n1) Business specific\n2) User specific\n3) Both (default)\nEnter choice (1/2/3):",
-            )?;
-            match input.trim() {
-                "1" => "business".to_string(),
-                "2" => "user".to_string(),
-                _ => "both".to_string(),
-            }
-        }
-    };
+    let scopes = scope::choose(project, entity_spec.entity_type.as_deref())?;
 
-    module::run(Some(&module_name))?;
+    module::run(project, Some(&module_name))?;
 
     let cwd =
         std::env::current_dir().with_context(|| "Failed to get current working directory".red())?;
     let src_path = cwd.join("src");
 
-    find_config::run(Some(&controller_name), Some(&module_name), Some(&entity_name))?;
+    find_config::run(project, Some(&controller_name), Some(&module_name), Some(&entity_name))?;
 
-    let types = match entity_type.as_str() {
-        "business" => vec!["business."],
-        "user" => vec!["user."],
-        _ => vec!["business.", "user."],
-    };
-
-    for t in types {
-        generate_controller(&controller_name, t, &ControllerContext { entity_name: &entity_name, module_name: &module_name, src_path: &src_path })?;
+    for scope in scopes {
+        generate_controller(
+            project,
+            &controller_name,
+            scope,
+            &ControllerContext { entity_name: &entity_name, module_name: &module_name, src_path: &src_path },
+        )?;
     }
 
     Ok(())
@@ -68,16 +58,27 @@ struct ControllerContext<'a> {
     src_path: &'a std::path::Path,
 }
 
-fn generate_controller(name: &str, entity_type: &str, ctx: &ControllerContext<'_>) -> Result<()> {
+fn generate_controller(
+    project: &Project,
+    name: &str,
+    scope: &Scope,
+    ctx: &ControllerContext<'_>,
+) -> Result<()> {
     let controller_file_name = get_file_name(name);
     let entity_file_name = get_file_name(ctx.entity_name);
     let controller_dir = ctx.src_path.join(ctx.module_name).join("controllers");
+    let scope_file = scope.file_prefix();
     let controller_file =
-        controller_dir.join(format!("{entity_type}{controller_file_name}.controller.ts"));
+        controller_dir.join(format!("{scope_file}{controller_file_name}.controller.ts"));
 
     if controller_file.exists() {
         return Ok(());
     }
+
+    let mut imports = project.imports(Path::new(ctx.module_name).join("controllers"));
+    imports
+        .core(&["CommonParamDto", "OwnershipScope", "ProcessCommonFind"])?
+        .add(&scope.access_class, &scope.access_origin)?;
 
     fs::create_dir_all(&controller_dir).with_context(|| {
         format!(
@@ -89,12 +90,17 @@ fn generate_controller(name: &str, entity_type: &str, ctx: &ControllerContext<'_
 
     let name_camel = to_camel_case(name);
 
-    let template = match entity_type {
-        "business." => BUSINESS_CONTROLLER_STUB,
-        _ => USER_CONTROLLER_STUB,
-    };
-
-    let content = template
+    let content = imports
+        .fill(CONTROLLER_STUB)
+        .replace("{{scope_expr}}", &project.scope_expr(scope))
+        .replace("{{access_property}}", &scope.access_property())
+        .replace("{{access_method}}", &scope.access_method)
+        .replace("{{AccessClass}}", &scope.access_class)
+        .replace("{{scope_var}}", &scope.variable)
+        .replace("{{scope_camel}}", &scope.camel())
+        .replace("{{ScopeClass}}", &scope.class_prefix())
+        .replace("{{scope_file}}", &scope_file)
+        .replace("{{route}}", &scope.route)
         .replace("{{ControllerName}}", name)
         .replace("{{EntityName}}", ctx.entity_name)
         .replace("{{controller_file}}", &controller_file_name)

@@ -2,14 +2,14 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { {{EntityName}}Entity } from '../entities/{{entity_file}}.entity';
 
 @Injectable()
-export class User{{ServiceName}}Service {
+export class {{ScopeClass}}{{ServiceName}}Service {
     async updateActiveStatus(
         id: number,
-        ownerId: number,
+        {{scope_var}}Id: number,
         is_active: boolean,
     ): Promise<{{EntityName}}Entity> {
         const record = await {{EntityName}}Entity.first(id);
-        if (record?.owner_id !== ownerId) throw new UnauthorizedException();
+        if (record?.{{column}} !== {{scope_var}}Id) throw new UnauthorizedException();
 
         record.is_active = is_active;
         return record.save();

@@ -1,15 +1,19 @@
 use anyhow::{Context, Result};
 use colored::*;
-use std::fs;
+use std::{fs, path::Path};
 
-use crate::generator::{
-    module,
-    utility::{get_file_name, get_relative_path, prompt, to_camel_case},
+use crate::{
+    generator::{
+        module,
+        utility::{get_file_name, get_relative_path, prompt, to_camel_case},
+    },
+    project::Project,
 };
 
 const FIND_CONFIG_STUB: &str = include_str!("../../templates/find.config.stub");
 
 pub fn run(
+    project: &Project,
     config_name: Option<&str>,
     module_name: Option<&str>,
     entity_name: Option<&str>,
@@ -27,13 +31,14 @@ pub fn run(
         _ => prompt("Enter module name:")?,
     };
 
-    module::run(Some(&module_name))?;
+    module::run(project, Some(&module_name))?;
 
     let cwd =
         std::env::current_dir().with_context(|| "Failed to get current working directory".red())?;
     let src_path = cwd.join("src");
 
     generate_find_config(
+        project,
         &config_name,
         &FindConfigContext { entity_name: &entity_name, module_name: &module_name, src_path: &src_path },
     )?;
@@ -47,7 +52,7 @@ struct FindConfigContext<'a> {
     src_path: &'a std::path::Path,
 }
 
-fn generate_find_config(name: &str, ctx: &FindConfigContext<'_>) -> Result<()> {
+fn generate_find_config(project: &Project, name: &str, ctx: &FindConfigContext<'_>) -> Result<()> {
     let config_file_name = get_file_name(name);
     let entity_file_name = get_file_name(ctx.entity_name);
     let name_camel = to_camel_case(name);
@@ -66,7 +71,11 @@ fn generate_find_config(name: &str, ctx: &FindConfigContext<'_>) -> Result<()> {
         .red()
     })?;
 
-    let content = FIND_CONFIG_STUB
+    let mut imports = project.imports(Path::new(ctx.module_name).join("libraries"));
+    imports.core(&["FindConfigOptionsDto", "OwnershipScope"])?;
+
+    let content = imports
+        .fill(FIND_CONFIG_STUB)
         .replace("{{EntityName}}", ctx.entity_name)
         .replace("{{entity_file}}", &entity_file_name)
         .replace("{{name_camel}}", &name_camel);

@@ -1,15 +1,19 @@
 use anyhow::{Context, Result};
 use colored::*;
-use std::fs;
+use std::{fs, path::Path};
 
-use crate::generator::{
-    module,
-    utility::{get_file_name, get_relative_path, prompt, EntitySpec},
+use crate::{
+    generator::{
+        module,
+        utility::{get_file_name, get_relative_path, prompt, EntitySpec},
+    },
+    project::Project,
 };
 
 const PROCESSOR_STUB: &str = include_str!("../../templates/process.data.stub");
 
 pub fn run(
+    project: &Project,
     processor_name: Option<&str>,
     module_name: Option<&str>,
     entity_spec: EntitySpec,
@@ -27,13 +31,14 @@ pub fn run(
         _ => prompt("Enter module name:")?,
     };
 
-    module::run(Some(&module_name))?;
+    module::run(project, Some(&module_name))?;
 
     let cwd =
         std::env::current_dir().with_context(|| "Failed to get current working directory".red())?;
     let src_path = cwd.join("src");
 
     generate_processor(
+        project,
         &processor_name,
         &ProcessorContext { entity_name: &entity_name, module_name: &module_name, src_path: &src_path },
     )?;
@@ -47,7 +52,7 @@ struct ProcessorContext<'a> {
     src_path: &'a std::path::Path,
 }
 
-fn generate_processor(name: &str, ctx: &ProcessorContext<'_>) -> Result<()> {
+fn generate_processor(project: &Project, name: &str, ctx: &ProcessorContext<'_>) -> Result<()> {
     let processor_file_name = get_file_name(name);
     let entity_file_name = get_file_name(ctx.entity_name);
     let processor_dir = ctx.src_path.join(ctx.module_name).join("libraries");
@@ -65,7 +70,11 @@ fn generate_processor(name: &str, ctx: &ProcessorContext<'_>) -> Result<()> {
         .red()
     })?;
 
-    let content = PROCESSOR_STUB
+    let mut imports = project.imports(Path::new(ctx.module_name).join("libraries"));
+    imports.core(&["OwnershipScope", "ProcessCommonData"])?;
+
+    let content = imports
+        .fill(PROCESSOR_STUB)
         .replace("{{ProcessorName}}", name)
         .replace("{{EntityName}}", ctx.entity_name)
         .replace("{{processor_file}}", &processor_file_name)
