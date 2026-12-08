@@ -1,9 +1,10 @@
 use anyhow::Result;
 use colored::*;
 use regex::Regex;
-use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, fs, path::Path};
 use walkdir::WalkDir;
+
+use super::short_hash;
 
 pub fn run() -> Result<()> {
     let cwd = std::env::current_dir()?;
@@ -136,10 +137,7 @@ fn warn_unregistrable_job(path: &Path, cwd: &Path) -> Result<()> {
 }
 
 fn compute_job_hash(module_name: &str, class_name: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(format!("{module_name}:{class_name}").as_bytes());
-    let hash = format!("{:x}", hasher.finalize());
-    hash[..32].to_string()
+    short_hash(&format!("{module_name}:{class_name}"))
 }
 
 fn rewrite_super_call(

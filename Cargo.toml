@@ -11,14 +11,14 @@ keywords = ["nestjs", "cli", "code-generation", "project-management"]
 homepage = "https://github.com/manandhar01/ncli"
 
 [dependencies]
-anyhow = "1.0.102"
-clap = { version = "4.6.0", features = ["derive"] }
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive"] }
 colored = "3.1.1"
-regex = "1.12.3"
+regex = "1.13.2"
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.149"
-sha2 = "0.10.9"
-walkdir = "2.5.0"
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+walkdir = "3.0.0"
 
 [dev-dependencies]
 tempfile = "3.27.0"
