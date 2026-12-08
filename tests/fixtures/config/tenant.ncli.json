@@ -1,0 +1,24 @@
+{
+  "imports": { "core": "@lumivyatechnology/nest-core" },
+  "scopes": [
+    {
+      "name": "tenant",
+      "route": "tenant/",
+      "column": "tenant_id",
+      "accessService": {
+        "class": "TenantAccessService",
+        "path": "tenancy/services/tenant.access.service",
+        "method": "validateAccess"
+      }
+    },
+    {
+      "name": "user",
+      "route": "user/",
+      "column": "owner_id",
+      "accessService": { "class": "OwnerAccessService", "path": "core", "method": "validateAccess" }
+    }
+  ],
+  "module": {
+    "imports": [{ "name": "TenancyModule", "path": "tenancy/tenancy.module" }]
+  }
+}
