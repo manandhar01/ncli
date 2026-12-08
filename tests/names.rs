@@ -45,28 +45,44 @@ fn generate(kind: Kind, target: &str, stdin: &str) -> Tree {
     project.src_files()
 }
 
+/// Every (generator, PascalCase name, other spelling) to compare, as
+/// `(target, label, PascalCase answers, other answers)`.
+fn comparisons() -> Vec<(&'static str, String, String, String)> {
+    SPELLINGS
+        .iter()
+        .flat_map(|(pascal, others)| others.iter().map(move |other| (*pascal, *other)))
+        .flat_map(|(pascal, other)| {
+            generators(pascal).into_iter().zip(generators(other)).map(
+                move |((target, expected), (_, actual))| {
+                    (target, format!("`generate {target}` with {other:?} vs {pascal:?}"), expected, actual)
+                },
+            )
+        })
+        .collect()
+}
+
+fn assert_same_tree(label: &str, expected: &Tree, actual: &Tree) {
+    assert_eq!(
+        actual.keys().collect::<Vec<_>>(),
+        expected.keys().collect::<Vec<_>>(),
+        "{label}: file set differs"
+    );
+    for (path, bytes) in expected {
+        let got = &actual[path];
+        assert!(
+            got == bytes,
+            "{label}: {} differs\n{}",
+            path.display(),
+            String::from_utf8_lossy(got)
+        );
+    }
+}
+
 fn assert_same_output(kind: Kind) {
-    for (pascal, others) in SPELLINGS {
-        for ((target, expected_stdin), i) in generators(pascal).into_iter().zip(0..) {
-            let expected = generate(kind, target, &expected_stdin);
-            for other in *others {
-                let (_, stdin) = generators(other).swap_remove(i);
-                let actual = generate(kind, target, &stdin);
-                assert_eq!(
-                    actual.keys().collect::<Vec<_>>(),
-                    expected.keys().collect::<Vec<_>>(),
-                    "`generate {target}` with {other:?} vs {pascal:?}: file set differs"
-                );
-                for (path, bytes) in &expected {
-                    assert!(
-                        &actual[path] == bytes,
-                        "`generate {target}` with {other:?} vs {pascal:?}: {} differs\n{}",
-                        path.display(),
-                        String::from_utf8_lossy(&actual[path]),
-                    );
-                }
-            }
-        }
+    for (target, label, expected_stdin, actual_stdin) in comparisons() {
+        let expected = generate(kind, target, &expected_stdin);
+        let actual = generate(kind, target, &actual_stdin);
+        assert_same_tree(&label, &expected, &actual);
     }
 }
 
