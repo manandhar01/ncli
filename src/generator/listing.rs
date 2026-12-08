@@ -5,7 +5,7 @@ use std::{fs, path::Path};
 use crate::{
     generator::{
         module,
-        utility::{get_file_name, get_relative_path, prompt, EntitySpec},
+        utility::{resource_name, get_file_name, get_relative_path, prompt, EntitySpec},
     },
     project::Project,
 };
@@ -18,14 +18,8 @@ pub fn run(
     module_name: Option<&str>,
     entity_spec: EntitySpec,
 ) -> Result<()> {
-    let listing_name = match listing_name {
-        Some(name) if !name.is_empty() => name.to_string(),
-        _ => prompt("Enter listing name:")?,
-    };
-    let entity_name = match entity_spec.name {
-        Some(ref name) if !name.is_empty() => name.clone(),
-        _ => prompt("Enter entity name:")?,
-    };
+    let listing_name = resource_name(listing_name, "Enter listing name:")?;
+    let entity_name = resource_name(entity_spec.name.as_deref(), "Enter entity name:")?;
     let module_name = match module_name {
         Some(name) if !name.is_empty() => name.to_string(),
         _ => prompt("Enter module name:")?,

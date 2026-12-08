@@ -5,7 +5,7 @@ use std::{fs, path::Path};
 use crate::{
     generator::{
         find_config, module, scope,
-        utility::{
+        utility::{resource_name, 
             get_file_name, get_relative_path, prompt, resource_path, to_camel_case, EntitySpec,
         },
     },
@@ -27,14 +27,8 @@ pub fn run(
     spec: ControllerSpec,
 ) -> Result<()> {
     let entity_spec = spec.entity;
-    let controller_name = match controller_name {
-        Some(name) if !name.is_empty() => name.to_string(),
-        _ => prompt("Enter controller name:")?,
-    };
-    let entity_name = match entity_spec.name {
-        Some(ref name) if !name.is_empty() => name.clone(),
-        _ => prompt("Enter entity name:")?,
-    };
+    let controller_name = resource_name(controller_name, "Enter controller name:")?;
+    let entity_name = resource_name(entity_spec.name.as_deref(), "Enter entity name:")?;
     let module_name = match module_name {
         Some(name) if !name.is_empty() => name.to_string(),
         _ => prompt("Enter module name:")?,

@@ -5,7 +5,7 @@ use std::{fs, path::Path};
 use crate::{
     generator::{
         module,
-        utility::{get_file_name, get_relative_path, prompt, to_camel_case},
+        utility::{resource_name, get_file_name, get_relative_path, prompt, to_camel_case},
     },
     project::Project,
 };
@@ -18,14 +18,8 @@ pub fn run(
     module_name: Option<&str>,
     entity_name: Option<&str>,
 ) -> Result<()> {
-    let config_name = match config_name {
-        Some(name) if !name.is_empty() => name.to_string(),
-        _ => prompt("Enter find config name:")?,
-    };
-    let entity_name = match entity_name {
-        Some(name) if !name.is_empty() => name.to_string(),
-        _ => prompt("Enter entity name:")?,
-    };
+    let config_name = resource_name(config_name, "Enter find config name:")?;
+    let entity_name = resource_name(entity_name, "Enter entity name:")?;
     let module_name = match module_name {
         Some(name) if !name.is_empty() => name.to_string(),
         _ => prompt("Enter module name:")?,

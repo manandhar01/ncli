@@ -5,7 +5,7 @@ use std::{fs, path::Path};
 use crate::{
     generator::{
         module,
-        utility::{get_file_name, get_relative_path, prompt, DtoSpec},
+        utility::{resource_name, get_file_name, get_relative_path, prompt, DtoSpec},
     },
     project::Project,
 };
@@ -16,10 +16,7 @@ const DTO_LIST_FILTER_STUB: &str = include_str!("../../templates/list.filter.dto
 const DTO_ADD_STUB: &str = include_str!("../../templates/add.dto.stub");
 
 pub fn run(project: &Project, dto_name: Option<&str>, module_name: Option<&str>, dto_spec: DtoSpec) -> Result<()> {
-    let dto_name = match dto_name {
-        Some(name) if !name.is_empty() => name.to_string(),
-        _ => prompt("Enter dto name:")?,
-    };
+    let dto_name = resource_name(dto_name, "Enter dto name:")?;
     let module_name = match module_name {
         Some(name) if !name.is_empty() => name.to_string(),
         _ => prompt("Enter module name:")?,

@@ -5,7 +5,7 @@ use std::{fs, path::Path};
 use crate::{
     generator::{
         module,
-        utility::{get_file_name, get_relative_path, prompt},
+        utility::{resource_name, get_file_name, get_relative_path, prompt},
     },
     project::Project,
 };
@@ -19,10 +19,7 @@ pub fn run(
     module_name: Option<&str>,
     job_type: Option<&str>,
 ) -> Result<()> {
-    let job_name = match job_name {
-        Some(name) if !name.is_empty() => name.to_string(),
-        _ => prompt("Enter job name:")?,
-    };
+    let job_name = resource_name(job_name, "Enter job name:")?;
     let module_name = match module_name {
         Some(name) if !name.is_empty() => name.to_string(),
         _ => prompt("Enter module name:")?,
