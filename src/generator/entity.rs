@@ -54,10 +54,12 @@ pub fn run(
     })?;
 
     let mut imports = project.imports(Path::new(&module_name).join("entities"));
-    imports.core(&["CommonEntity"])?;
+    let base = project.entity_base();
+    imports.add(&base.class, &base.origin)?;
 
     let content = imports
         .fill(ENTITY_STUB)
+        .replace("{{EntityBase}}", &base.class)
         .replace("{{TableName}}", &table_name)
         .replace("{{EntityName}}", &entity_name);
 

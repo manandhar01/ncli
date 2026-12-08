@@ -157,6 +157,15 @@ struct ConfigFile {
     scopes: Option<Vec<ScopeConfig>>,
     #[serde(default)]
     module: ModuleConfig,
+    #[serde(rename = "entityBase")]
+    entity_base: Option<EntityBaseConfig>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EntityBaseConfig {
+    class: Option<String>,
+    path: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -196,6 +205,40 @@ struct ModuleConfig {
 struct ModuleImportConfig {
     name: String,
     path: String,
+}
+
+/// The class generated entities extend, from `.ncli.json` -> `entityBase`.
+#[derive(Debug, Clone)]
+pub struct EntityBase {
+    pub class: String,
+    pub origin: Origin,
+}
+
+impl Default for EntityBase {
+    /// `CommonEntity` from the core source, as ncli has always generated.
+    fn default() -> Self {
+        Self { class: "CommonEntity".into(), origin: Origin::Core }
+    }
+}
+
+fn parse_entity_base(raw: Option<EntityBaseConfig>) -> Result<EntityBase> {
+    let Some(raw) = raw else {
+        return Ok(EntityBase::default());
+    };
+    let class = raw.class.context("`entityBase` is missing `class`")?;
+    let class = require_identifier(&class, "`entityBase.class`")?;
+    let path = raw.path.context("`entityBase` is missing `path`")?;
+    let origin = parse_origin(&path, "`entityBase.path`")?;
+    if let Origin::Src(path) = &origin
+        && path.ends_with(".entity")
+    {
+        bail!(
+            "`entityBase.path` must not point at a `.entity.ts` file, got {path:?}: \
+             `ncli sync` and TypeORM's entity glob would treat the base class as an \
+             entity. Rename it, e.g. to `business.scoped.ts`."
+        );
+    }
+    Ok(EntityBase { class, origin })
 }
 
 /// A module every generated `*.module.ts` imports, from `.ncli.json`.
@@ -329,6 +372,7 @@ pub struct Project {
     has_config: bool,
     scopes: Vec<Scope>,
     module_imports: Vec<ModuleImport>,
+    entity_base: EntityBase,
 }
 
 impl Project {
@@ -361,7 +405,7 @@ impl Project {
         };
 
         let has_config = config.is_some();
-        let ConfigFile { scopes, module, .. } = config.unwrap_or_default();
+        let ConfigFile { scopes, module, entity_base, .. } = config.unwrap_or_default();
         let invalid = || format!("Invalid {CONFIG_FILE}");
 
         let project = Self {
@@ -369,6 +413,7 @@ impl Project {
             has_config,
             scopes: parse_scopes(scopes).with_context(invalid)?,
             module_imports: parse_module_imports(module.imports).with_context(invalid)?,
+            entity_base: parse_entity_base(entity_base).with_context(invalid)?,
         };
         project.check_core_symbols().with_context(invalid)?;
         Ok(project)
@@ -379,7 +424,8 @@ impl Project {
     fn check_core_symbols(&self) -> Result<()> {
         let scopes = self.scopes.iter().map(|s| (&s.access_class, &s.access_origin));
         let modules = self.module_imports.iter().map(|m| (&m.name, &m.origin));
-        for (symbol, origin) in scopes.chain(modules) {
+        let base = std::iter::once((&self.entity_base.class, &self.entity_base.origin));
+        for (symbol, origin) in scopes.chain(modules).chain(base) {
             self.specifier(symbol, origin, Path::new(""))?;
         }
         Ok(())
@@ -396,6 +442,11 @@ impl Project {
     /// Extra modules from `.ncli.json` -> `module.imports`.
     pub fn module_imports(&self) -> &[ModuleImport] {
         &self.module_imports
+    }
+
+    /// The class generated entities extend: `entityBase`, or `CommonEntity`.
+    pub fn entity_base(&self) -> &EntityBase {
+        &self.entity_base
     }
 
     /// The expression that builds an `OwnershipScope` for `scope`, given the
@@ -545,6 +596,7 @@ mod tests {
             has_config: false,
             scopes: default_scopes(),
             module_imports: vec![],
+            entity_base: EntityBase::default(),
         }
     }
 
