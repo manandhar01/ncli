@@ -16,6 +16,9 @@ controllers, DTOs, services, modules, and more.
 - Works with legacy projects (local `src/common`, `src/user`) and projects
   built on `@lumivyatechnology/nest-core`
 - Configurable ownership scopes (business, user, tenant, ...) via `.ncli.json`
+- Configurable entity base class (`entityBase`) via `.ncli.json`
+- Controller routes that include the resource path (`business/transactions`)
+- Accepts resource names in any case (`artwork`, `art-work`, `ArtWork`)
 - Ensures execution only inside a valid NestJS project
 - Automatically runs formatting and linting after operations
 - Fast and portable (compiled Rust binary)
