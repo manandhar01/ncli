@@ -109,6 +109,18 @@ Default target: `all`
 `generate` doesn't write `<module>.module.components.ts`; run `ncli sync`
 afterwards so a newly generated module compiles.
 
+Resource names (entity, controller, service, DTO, listing, processor, job,
+subscriber) can be typed in any of these forms. They all generate the same
+code:
+
+| You type                                        | Classes                          | Variables | Files                  |
+| ----------------------------------------------- | -------------------------------- | --------- | ---------------------- |
+| `artwork`, `Artwork`                            | `ArtworkEntity`, `AddArtworkDto` | `artwork` | `artwork.entity.ts`    |
+| `art-work`, `art_work`, `artWork`, `ArtWork`    | `ArtWorkEntity`, `AddArtWorkDto` | `artWork` | `art.work.entity.ts`   |
+
+Names that are already PascalCase are used as-is. Module names are used
+exactly as typed.
+
 ---
 
 ## 🧩 Project setup: legacy vs nest-core

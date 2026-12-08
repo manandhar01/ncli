@@ -4,7 +4,7 @@ use crate::cli::{GenerateCommand, GenerateTarget};
 use crate::generator::{
     controller::{self, ControllerSpec},
     dto, entity, job, listing, module, processor, scope, service, subscriber,
-    utility::{prompt, DtoSpec, EntitySpec},
+    utility::{prompt, resource_name, DtoSpec, EntitySpec},
 };
 use crate::project::Project;
 use anyhow::Result;
@@ -70,7 +70,7 @@ fn prompt_required(msg: &str, field: &str) -> Result<String> {
 fn collect_all_context() -> Result<AllContext> {
     Ok(AllContext {
         table_name: prompt_required("Enter table name:", "Table name")?,
-        entity_name: prompt_required("Enter entity name:", "Entity name")?,
+        entity_name: resource_name(Some(&prompt_required("Enter entity name:", "Entity name")?), "")?,
         module_name: prompt_required("Enter module name:", "Module name")?,
     })
 }

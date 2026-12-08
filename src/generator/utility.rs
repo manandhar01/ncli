@@ -1,4 +1,4 @@
-use anyhow::Result;
+use anyhow::{bail, Result};
 use colored::*;
 use std::{
     io::{self, Write},
@@ -22,6 +22,38 @@ pub fn prompt(msg: &str) -> Result<String> {
     let mut input = String::new();
     io::stdin().read_line(&mut input)?;
     Ok(input.trim().to_string())
+}
+
+/// PascalCase class part of a resource name: `artwork` -> `Artwork`,
+/// `art-work`, `art_work` and `ArtWork` -> `ArtWork`. Each `-`/`_`/space
+/// separated word gets an uppercase first letter; the rest is kept, so a
+/// PascalCase name comes back unchanged. The camelCase variable part
+/// ([`to_camel_case`]) and dotted file part ([`get_file_name`]) are derived
+/// from the result.
+pub fn to_pascal_case(name: &str) -> String {
+    name.split(['-', '_', ' '])
+        .map(capitalize_first)
+        .collect()
+}
+
+/// A resource name (entity, controller, service, DTO, ...): `given` if set,
+/// otherwise the answer to `msg`, normalized with [`to_pascal_case`].
+pub fn resource_name(given: Option<&str>, msg: &str) -> Result<String> {
+    let raw = match given {
+        Some(name) if !name.is_empty() => name.to_string(),
+        _ => prompt(msg)?,
+    };
+    let name = to_pascal_case(raw.trim());
+    let mut chars = name.chars();
+    let valid = chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && chars.all(|c| c.is_ascii_alphanumeric());
+    if !valid {
+        bail!(
+            "Invalid name {raw:?}: use letters and digits, with words optionally \
+             separated by `-` or `_` (e.g. `ItemCategory`, `item-category`)"
+        );
+    }
+    Ok(name)
 }
 
 pub fn to_camel_case(name: &str) -> String {
@@ -117,6 +149,39 @@ mod tests {
         for (word, plural) in cases {
             assert_eq!(pluralize(word), plural, "{word}");
         }
+    }
+
+    #[test]
+    fn pascal_case_accepts_common_spellings() {
+        for input in ["artwork", "Artwork"] {
+            assert_eq!(to_pascal_case(input), "Artwork", "{input}");
+        }
+        for input in ["art-work", "art_work", "ArtWork", "art work", "Art-Work"] {
+            assert_eq!(to_pascal_case(input), "ArtWork", "{input}");
+        }
+        for input in ["ItemCategory", "Item", "VendorAccount2"] {
+            assert_eq!(to_pascal_case(input), input, "PascalCase is unchanged");
+        }
+    }
+
+    #[test]
+    fn name_parts_derive_from_pascal_case() {
+        let parts = |input: &str| {
+            let pascal = to_pascal_case(input);
+            (to_camel_case(&pascal), get_file_name(&pascal), pascal)
+        };
+        assert_eq!(parts("artwork"), ("artwork".into(), "artwork".into(), "Artwork".into()));
+        for input in ["art-work", "art_work", "ArtWork"] {
+            assert_eq!(parts(input), ("artWork".into(), "art.work".into(), "ArtWork".into()));
+        }
+    }
+
+    #[test]
+    fn resource_name_rejects_non_identifiers() {
+        for bad in ["9lives", "art.work", "art/work", "-", "émile"] {
+            assert!(resource_name(Some(bad), "").is_err(), "{bad}");
+        }
+        assert_eq!(resource_name(Some("item_category"), "").unwrap(), "ItemCategory");
     }
 
     #[test]
