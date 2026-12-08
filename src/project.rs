@@ -144,6 +144,9 @@ fn default_scopes() -> Vec<Scope> {
 struct ConfigFile {
     #[serde(default)]
     imports: ImportsConfig,
+    scopes: Option<Vec<ScopeConfig>>,
+    #[serde(default)]
+    module: ModuleConfig,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -152,11 +155,170 @@ struct ImportsConfig {
     core: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ScopeConfig {
+    name: String,
+    column: Option<String>,
+    route: Option<String>,
+    variable: Option<String>,
+    #[serde(rename = "accessService")]
+    access_service: Option<AccessServiceConfig>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AccessServiceConfig {
+    class: String,
+    path: String,
+    method: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ModuleConfig {
+    #[serde(default)]
+    imports: Vec<ModuleImportConfig>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ModuleImportConfig {
+    name: String,
+    path: String,
+}
+
+/// A module every generated `*.module.ts` imports, from `.ncli.json`.
+#[derive(Debug, Clone)]
+pub struct ModuleImport {
+    pub name: String,
+    pub origin: Origin,
+}
+
+fn is_identifier(s: &str) -> bool {
+    let mut chars = s.chars();
+    chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_' || c == '$')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
+}
+
+fn require_identifier(value: &str, what: &str) -> Result<String> {
+    let value = value.trim();
+    if !is_identifier(value) {
+        bail!("{what} must be a valid identifier, got {value:?}");
+    }
+    Ok(value.to_string())
+}
+
+/// `a/b/c`: no leading `/`, no empty, `.` or `..` segments.
+fn is_plain_relative(path: &str) -> bool {
+    path.split('/').all(|seg| !matches!(seg, "" | "." | ".."))
+}
+
+/// `"core"` -> the core source; anything else is a file under `src/`.
+fn parse_origin(path: &str, what: &str) -> Result<Origin> {
+    let path = path.trim();
+    if path == "core" {
+        return Ok(Origin::Core);
+    }
+    let path = path.strip_prefix("./").unwrap_or(path);
+    let path = path.strip_suffix(".ts").unwrap_or(path);
+    if path.is_empty() {
+        bail!("{what} must not be empty");
+    }
+    if !is_plain_relative(path) {
+        bail!("{what} must be a path inside src/ like \"tenancy/tenancy.module\", got {path:?}");
+    }
+    if path.starts_with("src/") {
+        bail!("{what} is relative to src/; drop the leading \"src/\" from {path:?}");
+    }
+    Ok(Origin::Src(path.to_string()))
+}
+
+fn parse_scope(raw: ScopeConfig) -> Result<Scope> {
+    let name = require_identifier(&raw.name, "scope `name`")?;
+    if name == crate::generator::scope::ALL || name == "both" {
+        bail!("scope name `{name}` is reserved for \"every scope\" in the prompt");
+    }
+    let what = |field: &str| format!("scope `{name}`: `{field}`");
+
+    let column = raw
+        .column
+        .with_context(|| format!("scope `{name}` is missing `column`"))?;
+    let column = require_identifier(&column, &what("column"))?;
+
+    let variable = match raw.variable {
+        Some(v) => require_identifier(&v, &what("variable"))?,
+        None => to_camel_case(&name),
+    };
+
+    let route = raw.route.unwrap_or_else(|| format!("{name}/"));
+    if route.contains('\'') || route.contains('\\') {
+        bail!("{} must not contain quotes or backslashes", what("route"));
+    }
+
+    let access = raw
+        .access_service
+        .with_context(|| format!("scope `{name}` is missing `accessService`"))?;
+    let access_class = require_identifier(&access.class, &what("accessService.class"))?;
+    let access_origin = parse_origin(&access.path, &what("accessService.path"))?;
+    let access_method = match access.method {
+        Some(m) => require_identifier(&m, &what("accessService.method"))?,
+        None => "validateAccess".to_string(),
+    };
+
+    Ok(Scope {
+        name,
+        variable,
+        route,
+        column,
+        access_class,
+        access_origin,
+        access_method,
+        legacy_factory: None,
+    })
+}
+
+fn parse_scopes(raw: Option<Vec<ScopeConfig>>) -> Result<Vec<Scope>> {
+    let Some(raw) = raw else {
+        return Ok(default_scopes());
+    };
+    if raw.is_empty() {
+        bail!("`scopes` must list at least one scope (or be left out for business + user)");
+    }
+    let scopes = raw.into_iter().map(parse_scope).collect::<Result<Vec<_>>>()?;
+
+    let mut seen = BTreeSet::new();
+    for scope in &scopes {
+        // Two scopes with one file prefix would write the same files.
+        if !seen.insert(scope.file_prefix()) {
+            bail!("scope `{}` is listed more than once", scope.name);
+        }
+    }
+    Ok(scopes)
+}
+
+fn parse_module_imports(raw: Vec<ModuleImportConfig>) -> Result<Vec<ModuleImport>> {
+    let mut seen = BTreeSet::new();
+    raw.into_iter()
+        .map(|m| {
+            let name = require_identifier(&m.name, "module import `name`")?;
+            if !seen.insert(name.clone()) {
+                bail!("module import `{name}` is listed more than once");
+            }
+            let origin = parse_origin(&m.path, &format!("module import `{name}`: `path`"))?;
+            Ok(ModuleImport { name, origin })
+        })
+        .collect()
+}
+
 #[derive(Debug)]
 pub struct Project {
     core: CoreSource,
     has_config: bool,
     scopes: Vec<Scope>,
+    module_imports: Vec<ModuleImport>,
 }
 
 impl Project {
@@ -188,11 +350,29 @@ impl Project {
             None => CoreSource::Local,
         };
 
-        Ok(Self {
+        let has_config = config.is_some();
+        let ConfigFile { scopes, module, .. } = config.unwrap_or_default();
+        let invalid = || format!("Invalid {CONFIG_FILE}");
+
+        let project = Self {
             core,
-            has_config: config.is_some(),
-            scopes: default_scopes(),
-        })
+            has_config,
+            scopes: parse_scopes(scopes).with_context(invalid)?,
+            module_imports: parse_module_imports(module.imports).with_context(invalid)?,
+        };
+        project.check_core_symbols().with_context(invalid)?;
+        Ok(project)
+    }
+
+    /// Fail early, before writing anything, if a `"path": "core"` symbol
+    /// can't be resolved (legacy projects only know the stubs' own symbols).
+    fn check_core_symbols(&self) -> Result<()> {
+        let scopes = self.scopes.iter().map(|s| (&s.access_class, &s.access_origin));
+        let modules = self.module_imports.iter().map(|m| (&m.name, &m.origin));
+        for (symbol, origin) in scopes.chain(modules) {
+            self.specifier(symbol, origin, Path::new(""))?;
+        }
+        Ok(())
     }
 
     pub fn core(&self) -> &CoreSource {
@@ -201,6 +381,11 @@ impl Project {
 
     pub fn scopes(&self) -> &[Scope] {
         &self.scopes
+    }
+
+    /// Extra modules from `.ncli.json` -> `module.imports`.
+    pub fn module_imports(&self) -> &[ModuleImport] {
+        &self.module_imports
     }
 
     /// The expression that builds an `OwnershipScope` for `scope`, given the
@@ -349,6 +534,7 @@ mod tests {
             core,
             has_config: false,
             scopes: default_scopes(),
+            module_imports: vec![],
         }
     }
 

@@ -145,3 +145,18 @@ mod package {
     }
     cases!();
 }
+
+/// (c) Package-based project with `.ncli.json` configuring `tenant` + `user`
+/// scopes and an extra `TenancyModule` import
+/// (tests/fixtures/config/tenant.ncli.json).
+mod package_tenant {
+    use super::*;
+    const SETUP: &str = "package_tenant";
+    fn project() -> Project {
+        let project = Project::new(Kind::Package);
+        let config = common::manifest_dir().join("tests/fixtures/config/tenant.ncli.json");
+        project.write(".ncli.json", &std::fs::read_to_string(config).unwrap());
+        project
+    }
+    cases!();
+}
