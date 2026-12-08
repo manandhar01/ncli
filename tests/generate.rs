@@ -13,9 +13,16 @@ const ENTITY: &str = "ItemCategory";
 const TABLE: &str = "item_categories";
 const MODULE: &str = "inventory";
 
-fn run_case(setup: &str, case: &str, project: Project, args: &[&str], stdin: &str) {
-    project.run_ok(args, stdin);
-    assert_golden(&format!("{setup}/{case}"), &project.src_files());
+/// One generator invocation: golden name, CLI args, and answers to its prompts.
+struct Case<'a> {
+    name: &'a str,
+    args: &'a [&'a str],
+    stdin: String,
+}
+
+fn run_case(setup: &str, project: Project, case: Case<'_>) {
+    project.run_ok(case.args, &case.stdin);
+    assert_golden(&format!("{setup}/{}", case.name), &project.src_files());
 }
 
 /// `generate all` answers: table, entity, module, then the controller prompts.
@@ -36,88 +43,82 @@ macro_rules! cases {
         #[test]
         fn all_default() {
             // controller: yes; scope: all; listing: yes; processor: yes
-            run_case(SETUP, "all_default", project(), &["generate"], &all("\n\n\n\n"));
+            run_case(SETUP, project(), Case { name: "all_default", args: &["generate"], stdin: all("\n\n\n\n") });
         }
 
         #[test]
         fn all_first_scope() {
-            run_case(SETUP, "all_first_scope", project(), &["generate", "all"], &all("y\n1\ny\ny\n"));
+            run_case(SETUP, project(), Case { name: "all_first_scope", args: &["generate", "all"], stdin: all("y\n1\ny\ny\n") });
         }
 
         #[test]
         fn all_second_scope_no_children() {
-            run_case(
-                SETUP,
-                "all_second_scope_no_children",
-                project(),
-                &["generate", "all"],
-                &all("y\n2\nn\nn\n"),
-            );
+            run_case(SETUP, project(), Case { name: "all_second_scope_no_children", args: &["generate", "all"], stdin: all("y\n2\nn\nn\n") });
         }
 
         #[test]
         fn all_no_controller() {
-            run_case(SETUP, "all_no_controller", project(), &["generate", "all"], &all("n\n"));
+            run_case(SETUP, project(), Case { name: "all_no_controller", args: &["generate", "all"], stdin: all("n\n") });
         }
 
         #[test]
         fn controller() {
-            run_case(SETUP, "controller", project(), &["generate", "controller"], &named_entity("\n"));
+            run_case(SETUP, project(), Case { name: "controller", args: &["generate", "controller"], stdin: named_entity("\n") });
         }
 
         #[test]
         fn service() {
-            run_case(SETUP, "service", project(), &["generate", "service"], &named_entity("\n"));
+            run_case(SETUP, project(), Case { name: "service", args: &["generate", "service"], stdin: named_entity("\n") });
         }
 
         #[test]
         fn dto_default() {
-            run_case(SETUP, "dto_default", project(), &["generate", "dto"], &format!("{ENTITY}\n{MODULE}\n1\n"));
+            run_case(SETUP, project(), Case { name: "dto_default", args: &["generate", "dto"], stdin: format!("{ENTITY}\n{MODULE}\n1\n") });
         }
 
         #[test]
         fn dto_find() {
-            run_case(SETUP, "dto_find", project(), &["generate", "dto"], &format!("{ENTITY}\n{MODULE}\n2\n"));
+            run_case(SETUP, project(), Case { name: "dto_find", args: &["generate", "dto"], stdin: format!("{ENTITY}\n{MODULE}\n2\n") });
         }
 
         #[test]
         fn dto_list_filter() {
-            run_case(SETUP, "dto_list_filter", project(), &["generate", "dto"], &format!("{ENTITY}\n{MODULE}\n3\n"));
+            run_case(SETUP, project(), Case { name: "dto_list_filter", args: &["generate", "dto"], stdin: format!("{ENTITY}\n{MODULE}\n3\n") });
         }
 
         #[test]
         fn dto_add() {
-            run_case(SETUP, "dto_add", project(), &["generate", "dto"], &format!("{ENTITY}\n{MODULE}\n4\n"));
+            run_case(SETUP, project(), Case { name: "dto_add", args: &["generate", "dto"], stdin: format!("{ENTITY}\n{MODULE}\n4\n") });
         }
 
         #[test]
         fn entity() {
-            run_case(SETUP, "entity", project(), &["generate", "entity"], &format!("{TABLE}\n{ENTITY}\n{MODULE}\n"));
+            run_case(SETUP, project(), Case { name: "entity", args: &["generate", "entity"], stdin: format!("{TABLE}\n{ENTITY}\n{MODULE}\n") });
         }
 
         #[test]
         fn job() {
-            run_case(SETUP, "job", project(), &["generate", "job"], &format!("{ENTITY}\n{MODULE}\n"));
+            run_case(SETUP, project(), Case { name: "job", args: &["generate", "job"], stdin: format!("{ENTITY}\n{MODULE}\n") });
         }
 
         #[test]
         fn listing() {
-            run_case(SETUP, "listing", project(), &["generate", "listing"], &named_entity(""));
+            run_case(SETUP, project(), Case { name: "listing", args: &["generate", "listing"], stdin: named_entity("") });
         }
 
         #[test]
         fn module() {
-            run_case(SETUP, "module", project(), &["generate", "module"], &format!("{MODULE}\n"));
+            run_case(SETUP, project(), Case { name: "module", args: &["generate", "module"], stdin: format!("{MODULE}\n") });
         }
 
         #[test]
         fn processor() {
-            run_case(SETUP, "processor", project(), &["generate", "processor"], &named_entity(""));
+            run_case(SETUP, project(), Case { name: "processor", args: &["generate", "processor"], stdin: named_entity("") });
         }
 
         #[test]
         fn subscriber() {
-            run_case(SETUP, "subscriber", project(), &["generate", "subscriber"], &named_entity(""));
+            run_case(SETUP, project(), Case { name: "subscriber", args: &["generate", "subscriber"], stdin: named_entity("") });
         }
     };
 }

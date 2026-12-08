@@ -130,7 +130,7 @@ impl Project {
     }
 
     /// Every file under `src/`, except the seeded `main.ts`.
-    pub fn src_files(&self) -> BTreeMap<PathBuf, Vec<u8>> {
+    pub fn src_files(&self) -> Tree {
         read_tree(&self.path().join("src"))
             .into_iter()
             .filter(|(p, _)| p != Path::new("main.ts"))
@@ -140,7 +140,7 @@ impl Project {
 }
 
 /// All files under `dir`, keyed by path relative to `dir`.
-pub fn read_tree(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+pub fn read_tree(dir: &Path) -> Tree {
     let mut out = BTreeMap::new();
     if !dir.exists() {
         return out;
@@ -164,46 +164,48 @@ pub fn manifest_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
 
+pub type Tree = BTreeMap<PathBuf, Vec<u8>>;
+
 /// Compare `actual` with the golden tree `tests/golden/<name>/`, byte for byte.
 /// With `UPDATE_GOLDEN=1`, rewrite the golden tree instead.
-pub fn assert_golden(name: &str, actual: &BTreeMap<PathBuf, Vec<u8>>) {
+pub fn assert_golden(name: &str, actual: &Tree) {
     let dir = manifest_dir().join("tests/golden").join(name);
-
     if std::env::var_os("UPDATE_GOLDEN").is_some() {
-        if dir.exists() {
-            fs::remove_dir_all(&dir).unwrap();
-        }
-        for (rel, bytes) in actual {
-            let target = dir.join(rel);
-            fs::create_dir_all(target.parent().unwrap()).unwrap();
-            fs::write(target, bytes).unwrap();
-        }
-        return;
+        write_tree(&dir, actual);
+    } else {
+        compare_trees(name, &read_tree(&dir), actual);
     }
+}
 
-    let expected = read_tree(&dir);
+/// Replace everything under `dir` with `files`.
+fn write_tree(dir: &Path, files: &Tree) {
+    if dir.exists() {
+        fs::remove_dir_all(dir).unwrap();
+    }
+    for (rel, bytes) in files {
+        let target = dir.join(rel);
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        fs::write(target, bytes).unwrap();
+    }
+}
+
+fn compare_trees(name: &str, expected: &Tree, actual: &Tree) {
     assert!(
         !expected.is_empty(),
-        "no golden files at {}; run with UPDATE_GOLDEN=1 to create them",
-        dir.display()
+        "no golden files for `{name}`; run with UPDATE_GOLDEN=1 to create them"
     );
-
-    let names = |m: &BTreeMap<PathBuf, Vec<u8>>| m.keys().cloned().collect::<Vec<_>>();
     assert_eq!(
-        names(actual),
-        names(&expected),
+        actual.keys().collect::<Vec<_>>(),
+        expected.keys().collect::<Vec<_>>(),
         "golden `{name}`: generated file set differs"
     );
-
-    for (rel, want) in &expected {
-        let got = &actual[rel];
-        if got != want {
-            panic!(
-                "golden `{name}`: {} differs\n--- expected\n{}\n--- actual\n{}",
-                rel.display(),
-                String::from_utf8_lossy(want),
-                String::from_utf8_lossy(got),
-            );
-        }
+    for (rel, want) in expected {
+        assert!(
+            &actual[rel] == want,
+            "golden `{name}`: {} differs\n--- expected\n{}\n--- actual\n{}",
+            rel.display(),
+            String::from_utf8_lossy(want),
+            String::from_utf8_lossy(&actual[rel]),
+        );
     }
 }
