@@ -1,7 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DatabaseEventDto } from '../../common/dtos/database.event.dto';
-import { CommonJob } from '../../common/libraries/common.job';
-import { QueueService } from '../../common/services/queue.service';
+{{imports}}
 import { {{JobName}}Entity } from '../entities/{{job_file}}.entity';
 
 @Injectable()

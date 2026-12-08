@@ -1,6 +1,5 @@
 import { UnauthorizedException } from '@nestjs/common';
-import { OwnershipScope } from '../../common/libraries/ownership.scope';
-import { ProcessCommonData } from '../../common/libraries/process.common.data';
+{{imports}}
 import { Add{{ProcessorName}}Dto } from '../dtos/add.{{processor_file}}.dto';
 import { {{EntityName}}Entity } from '../entities/{{entity_file}}.entity';
 

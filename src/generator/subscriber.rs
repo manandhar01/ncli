@@ -1,15 +1,19 @@
 use anyhow::{Context, Result};
 use colored::*;
-use std::fs;
+use std::{fs, path::Path};
 
-use crate::generator::{
-    module,
-    utility::{get_file_name, get_relative_path, prompt},
+use crate::{
+    generator::{
+        module,
+        utility::{get_file_name, get_relative_path, prompt},
+    },
+    project::Project,
 };
 
 const SUBSCRIBER_STUB: &str = include_str!("../../templates/subscriber.stub");
 
 pub fn run(
+    project: &Project,
     subscriber_name: Option<&str>,
     entity_name: Option<&str>,
     module_name: Option<&str>,
@@ -31,7 +35,7 @@ pub fn run(
         std::env::current_dir().with_context(|| "Failed to get current working directory".red())?;
     let src_path = cwd.join("src");
 
-    module::run(Some(&module_name))?;
+    module::run(project, Some(&module_name))?;
 
     let subscriber_file_name = get_file_name(&subscriber_name);
     let subscriber_dir = src_path.join(&module_name).join("subscribers");
@@ -50,7 +54,11 @@ pub fn run(
     })?;
 
     let entity_file_name = get_file_name(&entity_name);
-    let content = SUBSCRIBER_STUB
+    let mut imports = project.imports(Path::new(&module_name).join("subscribers"));
+    imports.core(&["Auth", "CommonSubscriber"])?;
+
+    let content = imports
+        .fill(SUBSCRIBER_STUB)
         .replace("{{SubscriberName}}", &subscriber_name)
         .replace("{{EntityName}}", &entity_name)
         .replace("{{entity_file}}", &entity_file_name);

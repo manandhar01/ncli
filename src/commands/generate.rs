@@ -2,32 +2,36 @@ use core::option::Option::Some;
 
 use crate::cli::{GenerateCommand, GenerateTarget};
 use crate::generator::{
-    controller, dto, entity, job, listing, module, processor, service, subscriber,
+    controller, dto, entity, job, listing, module, processor, scope, service, subscriber,
     utility::{prompt, DtoSpec, EntitySpec},
 };
+use crate::project::Project;
 use anyhow::Result;
 use colored::*;
 
 pub fn handle(cmd: GenerateCommand) -> Result<()> {
+    let project = Project::load(&std::env::current_dir()?)?;
+    let project = &project;
+
     match cmd.target {
         GenerateTarget::Controller => {
-            controller::run(None, None, EntitySpec { name: None, entity_type: None })?
+            controller::run(project, None, None, EntitySpec { name: None, entity_type: None })?
         }
-        GenerateTarget::Dto => dto::run(None, None, DtoSpec { dto_type: None })?,
-        GenerateTarget::Entity => entity::run(None, None, None)?,
-        GenerateTarget::Job => job::run(None, None, None)?,
+        GenerateTarget::Dto => dto::run(project, None, None, DtoSpec { dto_type: None })?,
+        GenerateTarget::Entity => entity::run(project, None, None, None)?,
+        GenerateTarget::Job => job::run(project, None, None, None)?,
         GenerateTarget::Listing => {
-            listing::run(None, None, EntitySpec { name: None, entity_type: None })?
+            listing::run(project, None, None, EntitySpec { name: None, entity_type: None })?
         }
-        GenerateTarget::Module => module::run(None)?,
+        GenerateTarget::Module => module::run(project, None)?,
         GenerateTarget::Processor => {
-            processor::run(None, None, EntitySpec { name: None, entity_type: None })?
+            processor::run(project, None, None, EntitySpec { name: None, entity_type: None })?
         }
         GenerateTarget::Service => {
-            service::run(None, None, EntitySpec { name: None, entity_type: None })?
+            service::run(project, None, None, EntitySpec { name: None, entity_type: None })?
         }
-        GenerateTarget::Subscriber => subscriber::run(None, None, None)?,
-        GenerateTarget::All => generate_all()?,
+        GenerateTarget::Subscriber => subscriber::run(project, None, None, None)?,
+        GenerateTarget::All => generate_all(project)?,
     }
     Ok(())
 }
@@ -69,17 +73,8 @@ fn prompt_yes_no(msg: &str) -> Result<bool> {
     Ok(input.trim().is_empty() || input.trim().eq_ignore_ascii_case("y"))
 }
 
-fn collect_controller_options() -> Result<ControllerOptions> {
-    let entity_type = {
-        let input = prompt(
-            "Select entity type to generate:\n1) Business specific\n2) User specific\n3) Both (default)\nEnter choice (1/2/3):",
-        )?;
-        match input.trim() {
-            "1" => "business".to_string(),
-            "2" => "user".to_string(),
-            _ => "both".to_string(),
-        }
-    };
+fn collect_controller_options(project: &Project) -> Result<ControllerOptions> {
+    let entity_type = scope::prompt_choice(project)?;
     Ok(ControllerOptions {
         generate_listing: prompt_yes_no("Generate listing? (Y/n):")?,
         generate_processor: prompt_yes_no("Generate processor? (Y/n):")?,
@@ -87,11 +82,11 @@ fn collect_controller_options() -> Result<ControllerOptions> {
     })
 }
 
-fn generate_core(ctx: &AllContext) -> Result<()> {
-    module::run(Some(&ctx.module_name))?;
-    entity::run(Some(&ctx.table_name), Some(&ctx.entity_name), Some(&ctx.module_name))?;
-    job::run(Some(&ctx.entity_name), Some(&ctx.module_name), Some(&ctx.entity_name))?;
-    subscriber::run(Some(&ctx.entity_name), Some(&ctx.entity_name), Some(&ctx.module_name))?;
+fn generate_core(project: &Project, ctx: &AllContext) -> Result<()> {
+    module::run(project, Some(&ctx.module_name))?;
+    entity::run(project, Some(&ctx.table_name), Some(&ctx.entity_name), Some(&ctx.module_name))?;
+    job::run(project, Some(&ctx.entity_name), Some(&ctx.module_name), Some(&ctx.entity_name))?;
+    subscriber::run(project, Some(&ctx.entity_name), Some(&ctx.entity_name), Some(&ctx.module_name))?;
     Ok(())
 }
 
@@ -100,26 +95,27 @@ enum ChildResource {
     Processor,
 }
 
-fn generate_child_resource(ctx: &AllContext, resource: ChildResource, entity_type: &str) -> Result<()> {
-    type RunFn = fn(Option<&str>, Option<&str>, EntitySpec) -> Result<()>;
+fn generate_child_resource(project: &Project, ctx: &AllContext, resource: ChildResource, entity_type: &str) -> Result<()> {
+    type RunFn = fn(&Project, Option<&str>, Option<&str>, EntitySpec) -> Result<()>;
     let (dto_type, run): (&str, RunFn) = match resource {
         ChildResource::Listing => ("list.filter", listing::run),
         ChildResource::Processor => ("add", processor::run),
     };
-    dto::run(
+    dto::run(project, 
         Some(&ctx.entity_name),
         Some(&ctx.module_name),
         DtoSpec { dto_type: Some(dto_type.to_string()) },
     )?;
     run(
+        project,
         Some(&ctx.entity_name),
         Some(&ctx.module_name),
         EntitySpec { name: Some(ctx.entity_name.clone()), entity_type: Some(entity_type.to_string()) },
     )
 }
 
-fn generate_controller_resources(ctx: &AllContext, opts: &ControllerOptions) -> Result<()> {
-    controller::run(
+fn generate_controller_resources(project: &Project, ctx: &AllContext, opts: &ControllerOptions) -> Result<()> {
+    controller::run(project, 
         Some(&ctx.entity_name),
         Some(&ctx.module_name),
         EntitySpec {
@@ -127,14 +123,14 @@ fn generate_controller_resources(ctx: &AllContext, opts: &ControllerOptions) -> 
             entity_type: Some(opts.entity_type.clone()),
         },
     )?;
-    dto::run(
+    dto::run(project, 
         Some(&ctx.entity_name),
         Some(&ctx.module_name),
         DtoSpec {
             dto_type: Some("find".to_string()),
         },
     )?;
-    service::run(
+    service::run(project, 
         Some(&ctx.entity_name),
         Some(&ctx.module_name),
         EntitySpec {
@@ -143,24 +139,24 @@ fn generate_controller_resources(ctx: &AllContext, opts: &ControllerOptions) -> 
         },
     )?;
     if opts.generate_listing {
-        generate_child_resource(ctx, ChildResource::Listing, &opts.entity_type)?;
+        generate_child_resource(project, ctx, ChildResource::Listing, &opts.entity_type)?;
     }
     if opts.generate_processor {
-        generate_child_resource(ctx, ChildResource::Processor, &opts.entity_type)?;
+        generate_child_resource(project, ctx, ChildResource::Processor, &opts.entity_type)?;
     }
     Ok(())
 }
 
-fn generate_all() -> Result<()> {
+fn generate_all(project: &Project) -> Result<()> {
     let ctx = collect_all_context()?;
 
     let generate_controller = prompt_yes_no("Generate controller? (Y/n):")?;
-    let opts = if generate_controller { Some(collect_controller_options()?) } else { None };
+    let opts = if generate_controller { Some(collect_controller_options(project)?) } else { None };
 
-    generate_core(&ctx)?;
+    generate_core(project, &ctx)?;
 
     if let Some(opts) = opts {
-        generate_controller_resources(&ctx, &opts)?;
+        generate_controller_resources(project, &ctx, &opts)?;
     }
 
     Ok(())

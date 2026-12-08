@@ -6,6 +6,7 @@ use std::{env, path::Path};
 mod cli;
 mod commands;
 mod generator;
+mod project;
 mod sync;
 
 use crate::cli::{Cli, MainCommand};

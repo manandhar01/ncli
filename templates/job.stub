@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { CommonJob } from '../../common/libraries/common.job';
-import { QueueService } from '../../common/services/queue.service';
+{{imports}}
 
 @Injectable()
 export class {{JobName}}Job extends CommonJob {

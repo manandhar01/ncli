@@ -1,7 +1,5 @@
 import { SelectQueryBuilder } from 'typeorm';
-import { ListConfigOptionsDto } from '../../common/dtos/list.config.options.dto';
-import { OwnershipScope } from '../../common/libraries/ownership.scope';
-import { ProcessCommonList } from '../../common/libraries/process.common.list';
+{{imports}}
 import { {{ListingName}}ListFilterDto } from '../dtos/{{listing_file}}.list.filter.dto';
 import { {{EntityName}}Entity } from '../entities/{{entity_file}}.entity';
 

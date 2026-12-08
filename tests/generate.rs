@@ -133,3 +133,15 @@ mod legacy {
     }
     cases!();
 }
+
+/// (b) Package-based project (`@lumivyatechnology/nest-core` in
+/// package.json), no `.ncli.json`: core symbols come from the package and
+/// scopes default to business + user, built with `OwnershipScope.for()`.
+mod package {
+    use super::*;
+    const SETUP: &str = "package";
+    fn project() -> Project {
+        Project::new(Kind::Package)
+    }
+    cases!();
+}

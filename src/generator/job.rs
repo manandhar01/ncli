@@ -1,16 +1,20 @@
 use anyhow::{Context, Result};
 use colored::*;
-use std::fs;
+use std::{fs, path::Path};
 
-use crate::generator::{
-    module,
-    utility::{get_file_name, get_relative_path, prompt},
+use crate::{
+    generator::{
+        module,
+        utility::{get_file_name, get_relative_path, prompt},
+    },
+    project::Project,
 };
 
 const JOB_DEFAULT_STUB: &str = include_str!("../../templates/job.stub");
 const JOB_ENTITY_STUB: &str = include_str!("../../templates/entity.job.stub");
 
 pub fn run(
+    project: &Project,
     job_name: Option<&str>,
     module_name: Option<&str>,
     job_type: Option<&str>,
@@ -28,7 +32,7 @@ pub fn run(
         std::env::current_dir().with_context(|| "Failed to get current working directory".red())?;
     let src_path = cwd.join("src");
 
-    module::run(Some(&module_name))?;
+    module::run(project, Some(&module_name))?;
 
     let job_file_name = get_file_name(&job_name);
     let job_dir = src_path.join(&module_name).join("jobs");
@@ -46,12 +50,15 @@ pub fn run(
         .red()
     })?;
 
-    let template = match job_type {
-        Some(_) => JOB_ENTITY_STUB,
-        _ => JOB_DEFAULT_STUB,
+    let (template, symbols): (&str, &[&str]) = match job_type {
+        Some(_) => (JOB_ENTITY_STUB, &["CommonJob", "DatabaseEventDto", "QueueService"]),
+        _ => (JOB_DEFAULT_STUB, &["CommonJob", "QueueService"]),
     };
+    let mut imports = project.imports(Path::new(&module_name).join("jobs"));
+    imports.core(symbols)?;
 
-    let content = template
+    let content = imports
+        .fill(template)
         .replace("{{JobName}}", &job_name)
         .replace("{{job_file}}", &job_file_name);
 

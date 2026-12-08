@@ -10,10 +10,7 @@ import {
     UnauthorizedException,
     UseInterceptors,
 } from '@nestjs/common';
-import { CommonParamDto } from '../../common/dtos/common.param.dto';
-import { OwnershipScope } from '../../common/libraries/ownership.scope';
-import { ProcessCommonFind } from '../../common/libraries/process.common.find';
-import { OwnerAccessService } from '../../user/services/owner.access.service';
+{{imports}}
 import { Add{{ControllerName}}Dto } from '../dtos/add.{{controller_file}}.dto';
 import { {{ControllerName}}FindDto } from '../dtos/{{controller_file}}.find.dto';
 import { {{ControllerName}}ListFilterDto } from '../dtos/{{controller_file}}.list.filter.dto';
@@ -21,52 +18,52 @@ import { {{EntityName}}Entity } from '../entities/{{entity_file}}.entity';
 import { {{name_camel}}FindConfig } from '../libraries/{{controller_file}}.find.config';
 import { Process{{ControllerName}}Data } from '../libraries/process.{{controller_file}}.data';
 import { Process{{ControllerName}}List } from '../libraries/process.{{controller_file}}.list';
-import { User{{ControllerName}}Service } from '../services/user.{{controller_file}}.service';
+import { {{ScopeClass}}{{ControllerName}}Service } from '../services/{{scope_file}}{{controller_file}}.service';
 
-@Controller('user/')
-export class User{{ControllerName}}Controller {
+@Controller('{{route}}')
+export class {{ScopeClass}}{{ControllerName}}Controller {
     constructor(
-        private readonly user{{ControllerName}}Service: User{{ControllerName}}Service,
-        private readonly ownerAccessService: OwnerAccessService,
+        private readonly {{scope_camel}}{{ControllerName}}Service: {{ScopeClass}}{{ControllerName}}Service,
+        private readonly {{access_property}}: {{AccessClass}},
     ) {}
 
     @Post('search')
     async search(@Body() body: {{ControllerName}}ListFilterDto) {
-        const owner = await this.ownerAccessService.validateAccess();
+        const {{scope_var}} = await this.{{access_property}}.{{access_method}}();
 
         return new Process{{ControllerName}}List(
-            OwnershipScope.forOwner(owner),
+            {{scope_expr}},
         ).process(body);
     }
 
     @Post('find')
     async find(@Body() body: {{ControllerName}}FindDto) {
-        const owner = await this.ownerAccessService.validateAccess();
+        const {{scope_var}} = await this.{{access_property}}.{{access_method}}();
 
         return new ProcessCommonFind(
             {{EntityName}}Entity,
-            {{name_camel}}FindConfig(OwnershipScope.forOwner(owner)),
+            {{name_camel}}FindConfig({{scope_expr}}),
         ).process(body);
     }
 
     @Post()
     async create(@Body() body: Add{{ControllerName}}Dto) {
-        const owner = await this.ownerAccessService.validateAccess();
+        const {{scope_var}} = await this.{{access_property}}.{{access_method}}();
 
         return new Process{{ControllerName}}Data(
-            OwnershipScope.forOwner(owner),
+            {{scope_expr}},
         ).process(body);
     }
 
     @UseInterceptors(ClassSerializerInterceptor)
     @Get(':id')
     async show(@Param() params: CommonParamDto) {
-        const owner = await this.ownerAccessService.validateAccess();
+        const {{scope_var}} = await this.{{access_property}}.{{access_method}}();
 
         const record = await {{EntityName}}Entity.first(params.id, {
             relations: [],
         });
-        if (!OwnershipScope.forOwner(owner).owns(record))
+        if (!{{scope_expr}}.owns(record))
             throw new UnauthorizedException();
 
         return record;
@@ -75,11 +72,11 @@ export class User{{ControllerName}}Controller {
     @Patch(':id/activate')
     @UseInterceptors(ClassSerializerInterceptor)
     async activate(@Param() params: CommonParamDto) {
-        const owner = await this.ownerAccessService.validateAccess();
+        const {{scope_var}} = await this.{{access_property}}.{{access_method}}();
 
-        return this.user{{ControllerName}}Service.updateActiveStatus(
+        return this.{{scope_camel}}{{ControllerName}}Service.updateActiveStatus(
             params.id,
-            owner.id,
+            {{scope_var}}.id,
             true,
         );
     }
@@ -87,11 +84,11 @@ export class User{{ControllerName}}Controller {
     @Patch(':id/deactivate')
     @UseInterceptors(ClassSerializerInterceptor)
     async deactivate(@Param() params: CommonParamDto) {
-        const owner = await this.ownerAccessService.validateAccess();
+        const {{scope_var}} = await this.{{access_property}}.{{access_method}}();
 
-        return this.user{{ControllerName}}Service.updateActiveStatus(
+        return this.{{scope_camel}}{{ControllerName}}Service.updateActiveStatus(
             params.id,
-            owner.id,
+            {{scope_var}}.id,
             false,
         );
     }
@@ -99,10 +96,10 @@ export class User{{ControllerName}}Controller {
     @UseInterceptors(ClassSerializerInterceptor)
     @Delete(':id')
     async remove(@Param() params: CommonParamDto) {
-        const owner = await this.ownerAccessService.validateAccess();
+        const {{scope_var}} = await this.{{access_property}}.{{access_method}}();
 
         const record = await {{EntityName}}Entity.first(params.id);
-        if (!OwnershipScope.forOwner(owner).owns(record))
+        if (!{{scope_expr}}.owns(record))
             throw new UnauthorizedException();
 
         return record.softDelete();
