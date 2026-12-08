@@ -2,5 +2,5 @@ import { Entity } from 'typeorm';
 {{imports}}
 
 @Entity('{{TableName}}')
-export class {{EntityName}}Entity extends CommonEntity {}
+export class {{EntityName}}Entity extends {{EntityBase}} {}
  

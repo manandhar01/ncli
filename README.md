@@ -275,6 +275,39 @@ Modules that every newly generated `<module>.module.ts` imports. Each entry
 has a `name` and a `path` (under `src/` or `"core"`). In legacy mode they are
 added after `CommonModule`, `BusinessModule` and `UserModule`.
 
+### `entityBase`
+
+The class that `generate entity` extends. Without this key it is
+`CommonEntity` from the core source, as before.
+
+```json
+"entityBase": { "class": "BusinessScopedEntity", "path": "business/libraries/business.scoped" }
+```
+
+| Key     | Required | Meaning                                                                                           |
+| ------- | -------- | ------------------------------------------------------------------------------------------------- |
+| `class` | yes      | Base class name, e.g. `BusinessScopedEntity`.                                                     |
+| `path`  | yes      | File under `src/`, without `.ts`, or `"core"` to import it from the core source.                 |
+
+With the config above, `generate entity` writes:
+
+```ts
+import { Entity } from 'typeorm';
+import { BusinessScopedEntity } from '../../business/libraries/business.scoped';
+
+@Entity('artworks')
+export class ArtworkEntity extends BusinessScopedEntity {}
+```
+
+With `"path": "core"` the class joins the single
+`@lumivyatechnology/nest-core` import. In legacy mode `"core"` only works for
+`CommonEntity`, since ncli doesn't know where other classes live locally.
+
+The base class file must **not** end in `.entity.ts`. `ncli sync` and
+TypeORM's entity glob (`**/*.entity.ts`) would treat it as an entity of its
+own. Name it something like `business.scoped.ts` instead. ncli rejects an
+`entityBase.path` that ends in `.entity`.
+
 ### Legacy projects with a config file
 
 Any `.ncli.json`, even one that only sets `imports`, makes generated code use
@@ -295,7 +328,8 @@ Caused by:
 
 ### After generating
 
-The entity scaffold is an empty `class XEntity extends CommonEntity {}`.
+The entity scaffold is an empty `class XEntity extends CommonEntity {}` (or
+your `entityBase` class).
 Generated services use `record.is_active` and the scope column (e.g.
 `record.owner_id`), so add those columns to the entity before running `tsc`.
 
@@ -364,6 +398,8 @@ every generated file byte for byte with the trees under `tests/golden/`:
   `tests/fixtures/config/tenant.ncli.json`.
 - `routes/`: controllers only, for multi-word names and an empty scope
   route.
+- `entity_base/`: entities only, with an `entityBase` from a project path and
+  from `"core"`.
 - `sync/`: `ncli sync` on `tests/fixtures/sync`.
 
 After an intentional change to generated output, regenerate the golden
