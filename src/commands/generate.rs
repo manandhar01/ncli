@@ -2,7 +2,8 @@ use core::option::Option::Some;
 
 use crate::cli::{GenerateCommand, GenerateTarget};
 use crate::generator::{
-    controller, dto, entity, job, listing, module, processor, scope, service, subscriber,
+    controller::{self, ControllerSpec},
+    dto, entity, job, listing, module, processor, scope, service, subscriber,
     utility::{prompt, DtoSpec, EntitySpec},
 };
 use crate::project::Project;
@@ -15,7 +16,12 @@ pub fn handle(cmd: GenerateCommand) -> Result<()> {
 
     match cmd.target {
         GenerateTarget::Controller => {
-            controller::run(project, None, None, EntitySpec { name: None, entity_type: None }, None)?
+            controller::run(
+                project,
+                None,
+                None,
+                ControllerSpec { entity: EntitySpec { name: None, entity_type: None }, route_path: None },
+            )?
         }
         GenerateTarget::Dto => dto::run(project, None, None, DtoSpec { dto_type: None })?,
         GenerateTarget::Entity => entity::run(project, None, None, None)?,
@@ -120,11 +126,13 @@ fn generate_controller_resources(project: &Project, ctx: &AllContext, opts: &Con
     controller::run(project, 
         Some(&ctx.entity_name),
         Some(&ctx.module_name),
-        EntitySpec {
-            name: Some(ctx.entity_name.clone()),
-            entity_type: Some(opts.entity_type.clone()),
+        ControllerSpec {
+            entity: EntitySpec {
+                name: Some(ctx.entity_name.clone()),
+                entity_type: Some(opts.entity_type.clone()),
+            },
+            route_path: Some(opts.route_path.clone()),
         },
-        Some(&opts.route_path),
     )?;
     dto::run(project, 
         Some(&ctx.entity_name),

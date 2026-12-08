@@ -14,13 +14,19 @@ use crate::{
 
 const CONTROLLER_STUB: &str = include_str!("../../templates/controller.stub");
 
+/// The entity a controller serves, plus its resource path (prompted for when `None`).
+pub struct ControllerSpec {
+    pub entity: EntitySpec,
+    pub route_path: Option<String>,
+}
+
 pub fn run(
     project: &Project,
     controller_name: Option<&str>,
     module_name: Option<&str>,
-    entity_spec: EntitySpec,
-    route_path: Option<&str>,
+    spec: ControllerSpec,
 ) -> Result<()> {
+    let entity_spec = spec.entity;
     let controller_name = match controller_name {
         Some(name) if !name.is_empty() => name.to_string(),
         _ => prompt("Enter controller name:")?,
@@ -34,10 +40,7 @@ pub fn run(
         _ => prompt("Enter module name:")?,
     };
     let scopes = scope::choose(project, entity_spec.entity_type.as_deref())?;
-    let route_path = match route_path {
-        Some(path) => path.to_string(),
-        None => prompt_route_path(&controller_name)?,
-    };
+    let route_path = route_path_or_prompt(spec.route_path, &controller_name)?;
 
     module::run(project, Some(&module_name))?;
 
@@ -62,6 +65,11 @@ pub fn run(
     }
 
     Ok(())
+}
+
+/// `given` if set, otherwise [`prompt_route_path`].
+fn route_path_or_prompt(given: Option<String>, controller_name: &str) -> Result<String> {
+    given.map_or_else(|| prompt_route_path(controller_name), Ok)
 }
 
 /// Ask for the controller's resource path, offering the kebab-case plural of
