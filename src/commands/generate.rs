@@ -15,7 +15,7 @@ pub fn handle(cmd: GenerateCommand) -> Result<()> {
 
     match cmd.target {
         GenerateTarget::Controller => {
-            controller::run(project, None, None, EntitySpec { name: None, entity_type: None })?
+            controller::run(project, None, None, EntitySpec { name: None, entity_type: None }, None)?
         }
         GenerateTarget::Dto => dto::run(project, None, None, DtoSpec { dto_type: None })?,
         GenerateTarget::Entity => entity::run(project, None, None, None)?,
@@ -46,6 +46,7 @@ struct ControllerOptions {
     generate_listing: bool,
     generate_processor: bool,
     entity_type: String,
+    route_path: String,
 }
 
 fn prompt_required(msg: &str, field: &str) -> Result<String> {
@@ -73,12 +74,13 @@ fn prompt_yes_no(msg: &str) -> Result<bool> {
     Ok(input.trim().is_empty() || input.trim().eq_ignore_ascii_case("y"))
 }
 
-fn collect_controller_options(project: &Project) -> Result<ControllerOptions> {
+fn collect_controller_options(project: &Project, ctx: &AllContext) -> Result<ControllerOptions> {
     let entity_type = scope::prompt_choice(project)?;
     Ok(ControllerOptions {
         generate_listing: prompt_yes_no("Generate listing? (Y/n):")?,
         generate_processor: prompt_yes_no("Generate processor? (Y/n):")?,
         entity_type,
+        route_path: controller::prompt_route_path(&ctx.entity_name)?,
     })
 }
 
@@ -122,6 +124,7 @@ fn generate_controller_resources(project: &Project, ctx: &AllContext, opts: &Con
             name: Some(ctx.entity_name.clone()),
             entity_type: Some(opts.entity_type.clone()),
         },
+        Some(&opts.route_path),
     )?;
     dto::run(project, 
         Some(&ctx.entity_name),
@@ -151,7 +154,7 @@ fn generate_all(project: &Project) -> Result<()> {
     let ctx = collect_all_context()?;
 
     let generate_controller = prompt_yes_no("Generate controller? (Y/n):")?;
-    let opts = if generate_controller { Some(collect_controller_options(project)?) } else { None };
+    let opts = if generate_controller { Some(collect_controller_options(project, &ctx)?) } else { None };
 
     generate_core(project, &ctx)?;
 

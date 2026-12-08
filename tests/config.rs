@@ -153,7 +153,7 @@ fn variable_and_route_can_be_overridden() {
         project.path().join("src/inventory/controllers/user.item.controller.ts"),
     )
     .unwrap();
-    assert!(source.contains("@Controller('me/')"), "{source}");
+    assert!(source.contains("@Controller('me/items')"), "{source}");
     assert!(source.contains("const owner = await this.ownerAccessService.hasRoles();"), "{source}");
     assert!(source.contains("OwnershipScope.for('owner_id', owner.id)"), "{source}");
 }

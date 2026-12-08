@@ -20,7 +20,7 @@ import { Process{{ControllerName}}Data } from '../libraries/process.{{controller
 import { Process{{ControllerName}}List } from '../libraries/process.{{controller_file}}.list';
 import { {{ScopeClass}}{{ControllerName}}Service } from '../services/{{scope_file}}{{controller_file}}.service';
 
-@Controller('{{route}}')
+@Controller('{{route}}{{resource_path}}')
 export class {{ScopeClass}}{{ControllerName}}Controller {
     constructor(
         private readonly {{scope_camel}}{{ControllerName}}Service: {{ScopeClass}}{{ControllerName}}Service,

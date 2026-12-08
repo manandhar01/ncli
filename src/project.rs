@@ -107,6 +107,16 @@ impl Scope {
         format!("{}.", get_file_name(&self.name))
     }
 
+    /// The scope's route prefix for `@Controller('{{route}}{{resource_path}}')`:
+    /// empty, or ending in exactly one slash. `business` and `business/` both
+    /// give `business/`; `""` and `"/"` give `""`.
+    pub fn route_prefix(&self) -> String {
+        match self.route.trim_end_matches('/') {
+            "" => String::new(),
+            prefix => format!("{prefix}/"),
+        }
+    }
+
     /// `tenantAccessService`, the constructor property for the access service.
     pub fn access_property(&self) -> String {
         to_camel_case(&self.access_class)
@@ -616,6 +626,22 @@ mod tests {
         let p = project(CoreSource::Local);
         let err = p.imports("x").add("Nope", &Origin::Core).err().unwrap();
         assert!(err.to_string().contains("`Nope`"), "{err}");
+    }
+
+    #[test]
+    fn route_prefix_is_empty_or_ends_in_one_slash() {
+        let mut scope = default_scopes().remove(0);
+        for (route, expected) in [
+            ("business/", "business/"),
+            ("business", "business/"),
+            ("business//", "business/"),
+            ("", ""),
+            ("/", ""),
+            ("api/v1", "api/v1/"),
+        ] {
+            scope.route = route.into();
+            assert_eq!(scope.route_prefix(), expected, "{route:?}");
+        }
     }
 
     #[test]
