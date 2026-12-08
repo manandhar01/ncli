@@ -25,7 +25,7 @@ import { ProcessItemCategoryData } from '../libraries/process.item.category.data
 import { ProcessItemCategoryList } from '../libraries/process.item.category.list';
 import { TenantItemCategoryService } from '../services/tenant.item.category.service';
 
-@Controller('tenant/')
+@Controller('tenant/item-categories')
 export class TenantItemCategoryController {
     constructor(
         private readonly tenantItemCategoryService: TenantItemCategoryService,

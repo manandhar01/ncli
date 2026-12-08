@@ -137,7 +137,8 @@ In **legacy mode**, without a `.ncli.json`, generated code is exactly what
 earlier ncli versions produced: per-file imports from `src/common`,
 `src/user` and `src/business`, `OwnershipScope.forBusiness(...)` and
 `OwnershipScope.forOwner(...)`, and modules that import `CommonModule`,
-`BusinessModule` and `UserModule`.
+`BusinessModule` and `UserModule`. The one exception is the controller route,
+which now includes the resource path (see [Controller routes](#controller-routes)).
 
 `ncli sync` behaves the same in both modes.
 
@@ -196,7 +197,7 @@ scopes. If the key is present it must list at least one scope.
 | `accessService.class`  | yes      |                  | Injected service that returns the owner, e.g. `TenantAccessService`.                             |
 | `accessService.path`   | yes      |                  | File under `src/`, without `.ts` (e.g. `tenancy/services/tenant.access.service`), or `"core"`.   |
 | `accessService.method` | no       | `validateAccess` | Method called on the access service.                                                             |
-| `route`                | no       | `<name>/`        | Controller route prefix.                                                                         |
+| `route`                | no       | `<name>/`        | Controller route prefix, e.g. `tenant/`, or `""` for none. The resource path is appended to it.  |
 | `variable`             | no       | camelCased name  | Local variable holding the owner. Set `"owner"` on a `user` scope to keep the old `owner` naming. |
 
 `"path": "core"` means "import this class from the core source": the package
@@ -211,7 +212,7 @@ prompt.
 For example, a `tenant` scope generates:
 
 ```ts
-@Controller('tenant/')
+@Controller('tenant/items')
 export class TenantItemController {
     constructor(
         private readonly tenantItemService: TenantItemService,
@@ -229,6 +230,44 @@ export class TenantItemController {
     // ...
 }
 ```
+
+### Controller routes
+
+A generated controller's route is the scope's `route` followed by the
+resource path: `@Controller('<route><resource path>')`.
+
+The resource path defaults to the kebab-case plural of the controller name:
+
+| Controller name       | Resource path            | `business/` scope                 | `""` scope               |
+| --------------------- | ------------------------ | --------------------------------- | ------------------------ |
+| `Transaction`         | `transactions`           | `business/transactions`           | `transactions`           |
+| `TransactionCategory` | `transaction-categories` | `business/transaction-categories` | `transaction-categories` |
+| `VendorAccount`       | `vendor-accounts`        | `business/vendor-accounts`        | `vendor-accounts`        |
+| `Party`               | `parties`                | `business/parties`                | `parties`                |
+
+Pluralization uses simple English rules: a consonant + `y` becomes `ies`, a
+word ending in `s`, `x`, `z`, `ch` or `sh` gets `es`, and anything else gets
+`s`. Irregular plurals (`person` -> `persons`) need an override.
+
+To override it, answer the prompt, which shows the default (press Enter to
+accept it):
+
+```
+Route path [transaction-categories]: categories
+```
+
+`generate all` asks this last, after the listing and processor questions.
+
+A `route` without a trailing slash still gets one (`business` + `transactions`
+gives `business/transactions`), and an empty `route` gives just the resource
+path. The result never contains `//`.
+
+> **Changed in 0.1.8:** earlier versions emitted only the scope prefix
+> (`@Controller('business/')`), so every controller in a scope shared the
+> same paths (`POST /business/search`, ...) and had to be fixed by hand. This
+> applies to legacy projects too: their controllers now get
+> `business/<resources>` and `user/<resources>`. Nothing else in legacy output
+> changed.
 
 ### `module.imports`
 
@@ -318,10 +357,13 @@ cargo test
 The tests run the real binary in temporary NestJS projects. They compare
 every generated file byte for byte with the trees under `tests/golden/`:
 
-- `legacy/`: no nest-core, no config. This must never change.
+- `legacy/`: no nest-core, no config. This must not change, except for
+  intentional fixes such as the controller route in 0.1.8.
 - `package/`: nest-core in `package.json`, no config.
 - `package_tenant/`: nest-core with the tenant + user config in
   `tests/fixtures/config/tenant.ncli.json`.
+- `routes/`: controllers only, for multi-word names and an empty scope
+  route.
 - `sync/`: `ncli sync` on `tests/fixtures/sync`.
 
 After an intentional change to generated output, regenerate the golden

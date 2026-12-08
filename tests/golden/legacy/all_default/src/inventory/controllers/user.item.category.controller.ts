@@ -23,7 +23,7 @@ import { ProcessItemCategoryData } from '../libraries/process.item.category.data
 import { ProcessItemCategoryList } from '../libraries/process.item.category.list';
 import { UserItemCategoryService } from '../services/user.item.category.service';
 
-@Controller('user/')
+@Controller('user/item-categories')
 export class UserItemCategoryController {
     constructor(
         private readonly userItemCategoryService: UserItemCategoryService,
