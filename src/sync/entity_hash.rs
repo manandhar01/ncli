@@ -1,9 +1,10 @@
 use anyhow::Result;
 use colored::*;
 use regex::Regex;
-use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, fs};
 use walkdir::WalkDir;
+
+use super::short_hash;
 
 pub fn run() -> Result<()> {
     let cwd = std::env::current_dir()?;
@@ -51,11 +52,7 @@ pub fn run() -> Result<()> {
 
             if let (Some(table), Some(class)) = (table_name, class_name) {
                 let input = format!("{table}:{class}");
-                let mut hasher = Sha256::new();
-                hasher.update(input.as_bytes());
-                let hash_bytes = hasher.finalize();
-                let hash = format!("{hash_bytes:x}");
-                let hash = hash[..32].to_string();
+                let hash = short_hash(&input);
 
                 println!(
                     "{} {} ({}) => {}",

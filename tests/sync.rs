@@ -38,7 +38,8 @@ fn normalized(mut files: BTreeMap<PathBuf, Vec<u8>>) -> BTreeMap<PathBuf, Vec<u8
 /// The job hash scheme other services depend on: sha256("<module>:<Class>")[..32].
 fn job_hash(module: &str, class: &str) -> String {
     let digest = Sha256::digest(format!("{module}:{class}").as_bytes());
-    format!("{digest:x}")[..32].to_string()
+    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    hex[..32].to_string()
 }
 
 #[test]
