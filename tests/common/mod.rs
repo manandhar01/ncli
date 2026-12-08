@@ -107,12 +107,12 @@ impl Project {
             .stderr(Stdio::piped())
             .spawn()
             .expect("failed to spawn ncli");
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(stdin.as_bytes())
-            .unwrap();
+        // ncli may exit before reading its prompts (e.g. on a config
+        // error); a closed pipe here is expected, not a test failure.
+        let written = child.stdin.take().unwrap().write_all(stdin.as_bytes());
+        if let Err(e) = written {
+            assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe, "writing stdin: {e}");
+        }
         child.wait_with_output().unwrap()
     }
 
