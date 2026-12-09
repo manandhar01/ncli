@@ -1,4 +1,4 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { OwnershipScope } from '../../common/libraries/ownership.scope';
 import { ProcessCommonData } from '../../common/libraries/process.common.data';
 import { AddItemCategoryDto } from '../dtos/add.item.category.dto';
@@ -21,7 +21,7 @@ export class ProcessItemCategoryData extends ProcessCommonData {
 
     private async create() {
         const record = await this.getOrCreateRecord();
-        if (!this.scope.owns(record)) throw new UnauthorizedException();
+        if (!this.scope.owns(record)) throw new NotFoundException();
 
         this.assignPayloadToRecord(record);
         return record.save();
