@@ -19,6 +19,8 @@ controllers, DTOs, services, modules, and more.
 - Configurable entity base class (`entityBase`) via `.ncli.json`
 - Controller routes that include the resource path (`business/transactions`)
 - Accepts resource names in any case (`artwork`, `art-work`, `ArtWork`)
+- Missing or foreign records return 404, not 401 (so clients don't treat
+  them as an expired session)
 - Ensures execution only inside a valid NestJS project
 - Automatically runs formatting and linting after operations
 - Fast and portable (compiled Rust binary)
