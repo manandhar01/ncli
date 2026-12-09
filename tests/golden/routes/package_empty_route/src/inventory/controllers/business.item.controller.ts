@@ -4,10 +4,10 @@ import {
     Controller,
     Delete,
     Get,
+    NotFoundException,
     Param,
     Patch,
     Post,
-    UnauthorizedException,
     UseInterceptors,
 } from '@nestjs/common';
 import {
@@ -69,7 +69,7 @@ export class BusinessItemController {
             relations: [],
         });
         if (!OwnershipScope.for('business_id', business.id).owns(record))
-            throw new UnauthorizedException();
+            throw new NotFoundException();
 
         return record;
     }
@@ -105,7 +105,7 @@ export class BusinessItemController {
 
         const record = await ItemEntity.first(params.id);
         if (!OwnershipScope.for('business_id', business.id).owns(record))
-            throw new UnauthorizedException();
+            throw new NotFoundException();
 
         return record.softDelete();
     }

@@ -1,4 +1,4 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 {{imports}}
 import { Add{{ProcessorName}}Dto } from '../dtos/add.{{processor_file}}.dto';
 import { {{EntityName}}Entity } from '../entities/{{entity_file}}.entity';
@@ -20,7 +20,7 @@ export class Process{{ProcessorName}}Data extends ProcessCommonData {
 
     private async create() {
         const record = await this.getOrCreateRecord();
-        if (!this.scope.owns(record)) throw new UnauthorizedException();
+        if (!this.scope.owns(record)) throw new NotFoundException();
 
         this.assignPayloadToRecord(record);
         return record.save();

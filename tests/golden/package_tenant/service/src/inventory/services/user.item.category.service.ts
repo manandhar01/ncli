@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { ItemCategoryEntity } from '../entities/item.category.entity';
 
 @Injectable()
@@ -9,7 +9,7 @@ export class UserItemCategoryService {
         is_active: boolean,
     ): Promise<ItemCategoryEntity> {
         const record = await ItemCategoryEntity.first(id);
-        if (record?.owner_id !== userId) throw new UnauthorizedException();
+        if (record?.owner_id !== userId) throw new NotFoundException();
 
         record.is_active = is_active;
         return record.save();
