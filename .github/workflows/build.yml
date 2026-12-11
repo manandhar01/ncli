@@ -1,13 +1,13 @@
 name: Rust Build and Lint Check
 
 on:
-  push:
-    branches:
-      - master
-
   pull_request:
     branches:
       - master
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
